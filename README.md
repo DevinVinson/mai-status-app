@@ -99,3 +99,7 @@ node /path/to/canvas-extension-api/scripts/validate-extension.mjs .
 - Host API 1 has no WebSocket or push channel, so updates arrive by polling while the page is visible (and through the orchestrator when it is not).
 - The Linear MCP path depends on the tool names Linear's hosted server exposes (`list_issues` or `list_my_issues`) and on its JSON output; the API-key path is more complete (it also lists subscribed issues).
 - GitHub search returns at most 50 items per section.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
