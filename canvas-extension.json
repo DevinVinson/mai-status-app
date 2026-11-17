@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "name": "status",
+  "display_name": "Status",
+  "version": "0.1.0",
+  "description": "A daily dashboard for the GitHub and Linear work you care about, with one-click agent conversations and a todo board.",
+  "icon": "icon.svg",
+  "entrypoint": "extension.js",
+  "contributes": {
+    "pages": [
+      {
+        "id": "status",
+        "title": "Status",
+        "path": "/status",
+        "nav_label": "Status",
+        "description": "Issues, pull requests, Linear work and todos in one place."
+      }
+    ]
+  }
+}
