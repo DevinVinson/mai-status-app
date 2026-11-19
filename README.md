@@ -6,6 +6,7 @@ A daily dashboard App for Agent Canvas. Status watches the GitHub and Linear wor
 - **Needs your attention**: failing CI, requested changes, unresolved threads, conflicts, ready-to-merge PRs, review requests, and urgent Linear issues.
 - **New activity**: anything updated since you last looked, with the latest reply. Opening an item, starting a conversation on it, or "Mark all seen" clears it.
 - **Action buttons**: *Fix CI*, *Address reviews*, */codereview*, *Work on it* and *Start conversation* create a conversation with your active agent profile, in the matching local repository (optionally in a new git worktree). Prompts never let the agent post on GitHub without asking you.
+- **Ignored PRs**: choose **Ignore PR** in a PR’s actions menu to hide it from active lists, Overview and new activity counts. Find it in the collapsed **Ignored** section on GitHub and choose **Stop ignoring PR** to restore it. The ignore list persists across browsers; ignored PRs stay ignored when updated.
 - **Linear** (optional): issues assigned to you, created by you, and subscribed to, through the Linear MCP server you already connected in OpenHands or a `LINEAR_API_KEY` secret.
 - **Todos**: list and kanban views, drag and drop or keyboard moves, and "Add to todos" on any item. The Overview todo panel can be dismissed with its × (with Undo) and brought back with **Show todos** or **Settings → Todos**, where you also set its title, how many items it shows, whether it lists To do items or only Doing, and which view the Todos tab opens in.
 - **Orchestrator** (preview): one click creates a scheduled OpenHands automation that checks your work every N minutes and messages you, through a channel you describe, only when something new needs you.
@@ -32,7 +33,7 @@ Status uses what OpenHands already has: secrets for tokens, connected MCP server
 
 | Where | What |
 | --- | --- |
-| `~/.openhands/apps/status/state.json` (Agent Server) | Settings, todos, seen markers, recent launches. Source of truth across browsers. |
+| `~/.openhands/apps/status/state.json` (Agent Server) | Settings, todos, seen markers, recent launches, ignored PRs. Source of truth across browsers. |
 | `~/.openhands/apps/status/snapshot.json` (Agent Server) | Latest dashboard snapshot, rewritten after each refresh. Agents and the orchestrator read it. |
 | `~/.openhands/apps/status/orchestrator-state.json` | Written by the orchestrator automation, never by the App. |
 | Browser `localStorage` (`canvas-app:status:<backend>:*`) | Cache of the above for instant paint. Never contains tokens. |

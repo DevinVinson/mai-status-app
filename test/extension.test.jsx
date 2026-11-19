@@ -99,6 +99,43 @@ describe("page", () => {
     deactivate();
   });
 
+  it("moves an ignored PR into a collapsed section and restores it", async () => {
+    const { host, pages } = makeHost();
+    const deactivate = activate(host, { fetchImpl: githubFetch() });
+    const container = document.createElement("div");
+    document.body.append(container);
+    let dispose = pages.get("status")({ container, path: "github", navigate: vi.fn() });
+    await settle();
+    const row = container.querySelector("#st-sec-prs").closest("section").querySelector(".st-item");
+    const title = row.querySelector(".st-ref").textContent;
+    row.querySelector('[aria-haspopup="menu"]').click();
+    await flush();
+    [...row.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent.trim() === "Ignore PR").click();
+    await flush();
+    const ignored = container.querySelector("#st-sec-ignored").closest("section");
+    expect(ignored.querySelector('[aria-expanded="false"]')).not.toBeNull();
+    expect(ignored.querySelector(".st-item")).toBeNull();
+    expect(container.querySelector("#st-sec-prs").closest("section").textContent).not.toContain(title);
+    dispose();
+    dispose = pages.get("status")({ container, path: "", navigate: vi.fn() });
+    await flush();
+    expect(container.querySelector(".st-overview__main").textContent).not.toContain(title);
+    dispose();
+    dispose = pages.get("status")({ container, path: "github", navigate: vi.fn() });
+    await settle();
+    container.querySelector("#st-sec-ignored").closest("section").querySelector("button").click();
+    await flush();
+    const ignoredRow = container.querySelector("#st-sec-ignored").closest("section").querySelector(".st-item");
+    ignoredRow.querySelector('[aria-haspopup="menu"]').click();
+    await flush();
+    [...ignoredRow.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent.trim() === "Stop ignoring PR").click();
+    await flush();
+    expect(container.querySelector("#st-sec-ignored")).toBeNull();
+    expect(container.querySelector("#st-sec-prs").closest("section").textContent).toContain(title);
+    dispose();
+    deactivate();
+  });
+
   it("adds a todo from the list view", async () => {
     const { host, pages } = makeHost();
     const deactivate = activate(host, { fetchImpl: githubFetch() });

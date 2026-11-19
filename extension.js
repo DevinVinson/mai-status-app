@@ -663,6 +663,15 @@ function ItemRow({ item, store, navigate, now, compact = false }) {
           /* @__PURE__ */ u3(Icon.plus, {}),
           " Add to todos"
         ] }),
+        item.provider === "github" && item.kind === "pr" ? /* @__PURE__ */ u3("button", { type: "button", role: "menuitem", class: "st-menu__item", onClick: () => {
+          const ignored = !store.isIgnored(item);
+          store.setIgnored(item, ignored);
+          store.toast(
+            `${item.ref} ${ignored ? "ignored" : "restored"}`,
+            "info",
+            { label: "Undo", run: () => store.setIgnored(item, !ignored) }
+          );
+        }, children: store.isIgnored(item) ? "Stop ignoring PR" : "Ignore PR" }) : null,
         fresh ? /* @__PURE__ */ u3("button", { type: "button", role: "menuitem", class: "st-menu__item", onClick: () => store.markSeen(item), children: [
           /* @__PURE__ */ u3(Icon.check, {}),
           " Mark as seen"
@@ -757,7 +766,8 @@ function ProviderView({ provider, store, state, navigate, appNavigate, now }) {
       /* @__PURE__ */ u3("button", { type: "button", class: "st-btn st-btn--primary", onClick: () => appNavigate("settings"), children: "Open settings" })
     ] });
   }
-  const sections = result?.sections ?? [];
+  const sections = store.visibleSections(provider.id);
+  const ignored = [...new Map((result?.sections ?? []).flatMap((s3) => s3.items).filter((item) => store.isIgnored(item)).map((item) => [item.key, item])).values()];
   const firstLoad = !sections.length && (result?.status === "loading" || result?.status === "idle");
   return /* @__PURE__ */ u3("div", { class: "st-stack", children: [
     /* @__PURE__ */ u3("div", { class: "st-toolbar", children: [
@@ -790,7 +800,19 @@ function ProviderView({ provider, store, state, navigate, appNavigate, now }) {
     ] }),
     /* @__PURE__ */ u3(ProviderStatus, { provider, result, store, navigate, now }),
     firstLoad ? /* @__PURE__ */ u3(SkeletonList, { rows: 6 }) : null,
-    sections.map((section) => /* @__PURE__ */ u3(Section, { section, store, navigate, now, filter, onlyNew }, section.id))
+    sections.map((section) => /* @__PURE__ */ u3(Section, { section, store, navigate, now, filter, onlyNew }, section.id)),
+    ignored.length ? /* @__PURE__ */ u3(
+      Section,
+      {
+        section: { id: "ignored", title: "Ignored", items: ignored },
+        store,
+        navigate,
+        now,
+        filter,
+        collapsedByDefault: true
+      },
+      "ignored"
+    ) : null
   ] });
 }
 
@@ -1215,6 +1237,7 @@ function createStore({ agent, cache, providers, fetchImpl = (...a3) => globalThi
     seen: cachedState?.seen ?? {},
     baseline: cachedState?.baseline ?? {},
     launches: cachedState?.launches ?? {},
+    ignored: cachedState?.ignored ?? {},
     updatedAt: cachedState?.updatedAt ?? 0,
     results: Object.fromEntries(
       providers.map((p3) => [p3.id, cachedResults[p3.id] ? { ...cachedResults[p3.id], status: "cached" } : { status: "idle", sections: [] }])
@@ -1237,7 +1260,8 @@ function createStore({ agent, cache, providers, fetchImpl = (...a3) => globalThi
     todos: state.todos,
     seen: state.seen,
     baseline: state.baseline,
-    launches: state.launches
+    launches: state.launches,
+    ignored: state.ignored
   });
   const writeServer = debounce(async () => {
     set({ persist: { status: "saving", error: null } });
@@ -1266,7 +1290,7 @@ function createStore({ agent, cache, providers, fetchImpl = (...a3) => globalThi
             sections: (r3.sections ?? []).map((sec) => ({
               id: sec.id,
               title: sec.title,
-              items: sec.items.map((i3) => ({
+              items: sec.items.filter((i3) => !isIgnored(i3)).map((i3) => ({
                 ref: i3.ref,
                 title: i3.title,
                 url: i3.url,
@@ -1299,6 +1323,7 @@ function createStore({ agent, cache, providers, fetchImpl = (...a3) => globalThi
           seen: server.seen ?? {},
           baseline: server.baseline ?? {},
           launches: server.launches ?? {},
+          ignored: server.ignored ?? {},
           updatedAt: server.updatedAt ?? 0
         });
         cache.set("state", durable());
@@ -1310,7 +1335,27 @@ function createStore({ agent, cache, providers, fetchImpl = (...a3) => globalThi
       set({ loaded: true, persist: { status: "error", error: `Saved in this browser only: ${error?.message ?? error}` } });
     }
   }
+  function isIgnored(item) {
+    return item.provider === "github" && item.kind === "pr" && Boolean(state.ignored[item.key]);
+  }
+  function setIgnored(item, ignored) {
+    if (item.provider !== "github" || item.kind !== "pr") return;
+    commit((s3) => {
+      const next = { ...s3.ignored };
+      if (ignored) next[item.key] = { url: item.url, ref: item.ref };
+      else delete next[item.key];
+      return { ignored: next };
+    });
+    writeSnapshot();
+  }
+  function visibleSections(id) {
+    return (state.results[id]?.sections ?? []).map((section) => ({
+      ...section,
+      items: section.items.filter((item) => !isIgnored(item))
+    }));
+  }
   function isNew(item) {
+    if (isIgnored(item)) return false;
     if (!state.baseline[item.provider]) return false;
     const seenAt = state.seen[item.key];
     return !seenAt || String(item.updatedAt) > String(seenAt);
@@ -1522,6 +1567,9 @@ function createStore({ agent, cache, providers, fetchImpl = (...a3) => globalThi
     providerConfig,
     updateConfig,
     isNew,
+    isIgnored,
+    setIgnored,
+    visibleSections,
     markSeen,
     addTodo,
     updateTodo,
@@ -1755,7 +1803,7 @@ function Todos({ store, state }) {
 // src/ui/Overview.jsx
 function Overview({ store, state, navigate, appNavigate, now }) {
   const enabled = store.enabledProviders();
-  const items = allItems(state, enabled.map((p3) => p3.id));
+  const items = allItems(state, enabled.map((p3) => p3.id)).filter((i3) => !store.isIgnored(i3));
   const attention = items.filter((i3) => i3.attention).sort((a3, b2) => String(b2.updatedAt).localeCompare(String(a3.updatedAt)));
   const fresh = items.filter((i3) => !i3.attention && store.isNew(i3)).sort((a3, b2) => String(b2.updatedAt).localeCompare(String(a3.updatedAt)));
   const todoCfg = state.config.todos ?? {};
@@ -1778,7 +1826,7 @@ function Overview({ store, state, navigate, appNavigate, now }) {
       ] }) }) : null,
       enabled.map((p3) => /* @__PURE__ */ u3(ProviderStatus, { provider: p3, result: state.results[p3.id], store, navigate, now }, p3.id)),
       /* @__PURE__ */ u3("div", { class: "st-tiles", children: enabled.flatMap(
-        (p3) => (state.results[p3.id]?.sections ?? []).map((s3) => {
+        (p3) => store.visibleSections(p3.id).map((s3) => {
           const newCount = s3.items.filter((i3) => store.isNew(i3)).length;
           return /* @__PURE__ */ u3("button", { type: "button", class: "st-tile", onClick: () => appNavigate(p3.id), children: [
             /* @__PURE__ */ u3("span", { class: "st-tile__label", children: [
@@ -2449,7 +2497,7 @@ Files (all under ${appDir}):
 - orchestrator-state.json: YOUR memory between runs. Create it if missing.
 
 Each run:
-1. Read the three files.
+1. Read the three files. Exclude pull requests listed in state.json ignored (match their url or ref) from all checks and notifications.
 2. Get fresh facts with the GitHub CLI/API (use the GITHUB_TOKEN secret if gh is not authenticated):
    - the user's open pull requests: failing CI, "changes requested" reviews, new review comments, merge conflicts;
    - pull requests where the user's review is requested;

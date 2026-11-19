@@ -40,7 +40,9 @@ export function ProviderView({ provider, store, state, navigate, appNavigate, no
     );
   }
 
-  const sections = result?.sections ?? [];
+  const sections = store.visibleSections(provider.id);
+  const ignored = [...new Map((result?.sections ?? []).flatMap((s) => s.items)
+    .filter((item) => store.isIgnored(item)).map((item) => [item.key, item])).values()];
   const firstLoad = !sections.length && (result?.status === "loading" || result?.status === "idle");
   return (
     <div class="st-stack">
@@ -73,6 +75,10 @@ export function ProviderView({ provider, store, state, navigate, appNavigate, no
       {sections.map((section) => (
         <Section key={section.id} section={section} store={store} navigate={navigate} now={now} filter={filter} onlyNew={onlyNew} />
       ))}
+      {ignored.length ? (
+        <Section key="ignored" section={{ id: "ignored", title: "Ignored", items: ignored }}
+          store={store} navigate={navigate} now={now} filter={filter} collapsedByDefault />
+      ) : null}
     </div>
   );
 }

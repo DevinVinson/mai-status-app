@@ -160,6 +160,16 @@ export function ItemRow({ item, store, navigate, now, compact = false }) {
           }}>
             <Icon.plus /> Add to todos
           </button>
+          {item.provider === "github" && item.kind === "pr" ? (
+            <button type="button" role="menuitem" class="st-menu__item" onClick={() => {
+              const ignored = !store.isIgnored(item);
+              store.setIgnored(item, ignored);
+              store.toast(`${item.ref} ${ignored ? "ignored" : "restored"}`, "info",
+                { label: "Undo", run: () => store.setIgnored(item, !ignored) });
+            }}>
+              {store.isIgnored(item) ? "Stop ignoring PR" : "Ignore PR"}
+            </button>
+          ) : null}
           {fresh ? (
             <button type="button" role="menuitem" class="st-menu__item" onClick={() => store.markSeen(item)}>
               <Icon.check /> Mark as seen

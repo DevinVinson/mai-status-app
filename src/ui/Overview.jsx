@@ -6,7 +6,7 @@ import { Icon } from "./icons.jsx";
 
 export function Overview({ store, state, navigate, appNavigate, now }) {
   const enabled = store.enabledProviders();
-  const items = allItems(state, enabled.map((p) => p.id));
+  const items = allItems(state, enabled.map((p) => p.id)).filter((i) => !store.isIgnored(i));
   const attention = items.filter((i) => i.attention).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
   const fresh = items.filter((i) => !i.attention && store.isNew(i)).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
   const todoCfg = state.config.todos ?? {};
@@ -38,7 +38,7 @@ export function Overview({ store, state, navigate, appNavigate, now }) {
 
         <div class="st-tiles">
           {enabled.flatMap((p) =>
-            (state.results[p.id]?.sections ?? []).map((s) => {
+            store.visibleSections(p.id).map((s) => {
               const newCount = s.items.filter((i) => store.isNew(i)).length;
               return (
                 <button type="button" class="st-tile" key={`${p.id}:${s.id}`} onClick={() => appNavigate(p.id)}>

@@ -31,7 +31,7 @@ Files (all under ${appDir}):
 - orchestrator-state.json: YOUR memory between runs. Create it if missing.
 
 Each run:
-1. Read the three files.
+1. Read the three files. Exclude pull requests listed in state.json ignored (match their url or ref) from all checks and notifications.
 2. Get fresh facts with the GitHub CLI/API (use the GITHUB_TOKEN secret if gh is not authenticated):
    - the user's open pull requests: failing CI, "changes requested" reviews, new review comments, merge conflicts;
    - pull requests where the user's review is requested;

@@ -170,3 +170,33 @@ describe("conversations", () => {
     expect(await store.workspaceFor("other/thing")).toEqual({ dir: "", worktree: false });
   });
 });
+
+describe("ignored PRs", () => {
+  it("persists ignoring through refresh, cache and server reload, and restores activity", async () => {
+    const { store, server, storage, cache } = setup();
+    await store.load();
+    await store.refresh("github");
+    const pr = store.state.results.github.sections.find((s) => s.id === "prs").items[0];
+    store.setIgnored(pr, true);
+    expect(store.isIgnored(pr)).toBe(true);
+    expect(store.visibleSections("github").flatMap((s) => s.items).some((i) => i.key === pr.key)).toBe(false);
+    expect(cache.get("state").ignored[pr.key].url).toBe(pr.url);
+    await store.refresh("github", { force: true });
+    expect(store.isIgnored(pr)).toBe(true);
+    expect(store.isNew({ ...pr, updatedAt: "2099-01-01" })).toBe(false);
+    const cached = setup({ storage });
+    expect(cached.store.isIgnored(pr)).toBe(true);
+    store.flush();
+    await new Promise((r) => setTimeout(r, 50));
+    const restored = setup({ server });
+    await restored.store.load();
+    expect(restored.store.isIgnored(pr)).toBe(true);
+    restored.store.setIgnored(pr, false);
+    expect(restored.store.isIgnored(pr)).toBe(false);
+    expect(restored.store.isNew({ ...pr, updatedAt: "2099-01-01" })).toBe(true);
+    const issue = { ...pr, key: "issue", kind: "issue" };
+    store.setIgnored(issue, true);
+    expect(store.isIgnored(issue)).toBe(false);
+    for (const current of [store, cached.store, restored.store]) current.dispose();
+  });
+});

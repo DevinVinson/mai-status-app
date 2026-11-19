@@ -59,6 +59,7 @@ export function createStore({ agent, cache, providers, fetchImpl = (...a) => glo
     seen: cachedState?.seen ?? {},
     baseline: cachedState?.baseline ?? {},
     launches: cachedState?.launches ?? {},
+    ignored: cachedState?.ignored ?? {},
     updatedAt: cachedState?.updatedAt ?? 0,
     results: Object.fromEntries(
       providers.map((p) => [p.id, cachedResults[p.id] ? { ...cachedResults[p.id], status: "cached" } : { status: "idle", sections: [] }]),
@@ -86,6 +87,7 @@ export function createStore({ agent, cache, providers, fetchImpl = (...a) => glo
     seen: state.seen,
     baseline: state.baseline,
     launches: state.launches,
+    ignored: state.ignored,
   });
 
   const writeServer = debounce(async () => {
@@ -117,7 +119,7 @@ export function createStore({ agent, cache, providers, fetchImpl = (...a) => glo
             sections: (r.sections ?? []).map((sec) => ({
               id: sec.id,
               title: sec.title,
-              items: sec.items.map((i) => ({
+              items: sec.items.filter((i) => !isIgnored(i)).map((i) => ({
                 ref: i.ref, title: i.title, url: i.url, kind: i.kind, state: i.state,
                 ci: i.ci ?? null, review: i.review ?? null, attention: i.attentionReason ?? null,
                 reasons: i.reasons, updatedAt: i.updatedAt, isNew: isNew(i),
@@ -142,6 +144,7 @@ export function createStore({ agent, cache, providers, fetchImpl = (...a) => glo
           seen: server.seen ?? {},
           baseline: server.baseline ?? {},
           launches: server.launches ?? {},
+          ignored: server.ignored ?? {},
           updatedAt: server.updatedAt ?? 0,
         });
         cache.set("state", durable());
@@ -156,7 +159,29 @@ export function createStore({ agent, cache, providers, fetchImpl = (...a) => glo
 
   /* ----------------------------------------------------- new activity */
 
+  function isIgnored(item) {
+    return item.provider === "github" && item.kind === "pr" && Boolean(state.ignored[item.key]);
+  }
+
+  function setIgnored(item, ignored) {
+    if (item.provider !== "github" || item.kind !== "pr") return;
+    commit((s) => {
+      const next = { ...s.ignored };
+      if (ignored) next[item.key] = { url: item.url, ref: item.ref };
+      else delete next[item.key];
+      return { ignored: next };
+    });
+    writeSnapshot();
+  }
+
+  function visibleSections(id) {
+    return (state.results[id]?.sections ?? []).map((section) => ({
+      ...section, items: section.items.filter((item) => !isIgnored(item)),
+    }));
+  }
+
   function isNew(item) {
+    if (isIgnored(item)) return false;
     if (!state.baseline[item.provider]) return false;
     const seenAt = state.seen[item.key];
     return !seenAt || String(item.updatedAt) > String(seenAt);
@@ -401,6 +426,9 @@ export function createStore({ agent, cache, providers, fetchImpl = (...a) => glo
     providerConfig,
     updateConfig,
     isNew,
+    isIgnored,
+    setIgnored,
+    visibleSections,
     markSeen,
     addTodo,
     updateTodo,
